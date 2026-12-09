@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Seven Network (7plus)",
+    "description": "Seven Network live TV for Jellyfin. Pulls channels, stream URLs, EPG and artwork live from the 7plus service, served to Jellyfin via its built-in M3U tuner and XmlTV provider. One-click tuner + guide registration on the plugin settings page. Australian viewers only.",
+    "overview": "Seven Network (Seven, 7mate, 7Bravo, 7two, 7flix, Racing.com + 24/7 FAST channels) live in the Jellyfin UI with guide data, logos and show cards.",
+    "owner": "cuey",
+    "category": "General",
+    "guid": "57932b81-ca27-4477-9205-9a4967ec9558",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "-",
+        "timestamp": "2026-12-09T10:44:06Z",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/cuey78/7plus-jellyfin/main/dist/seven-network_1.0.0.0.zip",
+        "checksum": "72ad1a1e799303c81e2d0330ba55b4f2"
+      }
+    ]
+  }
+]

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>7plus Live TV</title>
+</head>
+<body>
+    <div id="SevenPlusConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <div id="sevenStatus" class="noticeNotice" style="margin-bottom:1em;"></div>
+
+                <form id="SevenPlusConfigForm">
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="MainChannelsOnly" name="MainChannelsOnly" type="checkbox" is="emby-checkbox" />
+                            <span>Main channels only (hide 24/7 FAST / Vault channels)</span>
+                        </label>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ProgrammeArtwork" name="ProgrammeArtwork" type="checkbox" is="emby-checkbox" />
+                            <span>Use show cards as programme artwork in the guide</span>
+                        </label>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="DeviceId">7plus device id</label>
+                        <input id="DeviceId" name="DeviceId" type="text" is="emby-input" />
+                        <div class="fieldDescription">Stable device identifier sent to the playback API. Any value works.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="Postcode">Postcode</label>
+                        <input id="Postcode" name="Postcode" type="text" is="emby-input" />
+                        <div class="fieldDescription">Used for market resolution (3804 = Narre Warren East, VIC).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MarketId">Market id</label>
+                        <input id="MarketId" name="MarketId" type="number" is="emby-input" min="2" max="40" />
+                        <div class="fieldDescription">26 = VIC, 21 = NSW, 22 = QLD, 23 = SA, 24 = WA, 25 = TAS, 27 = ACT.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="GuideLookbackHours">Guide lookback (hours)</label>
+                        <input id="GuideLookbackHours" name="GuideLookbackHours" type="number" is="emby-input" min="0" max="72" />
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="GuideLookaheadHours">Guide lookahead (hours)</label>
+                        <input id="GuideLookaheadHours" name="GuideLookaheadHours" type="number" is="emby-input" min="1" max="24" />
+                        <div class="fieldDescription">The 7plus feed exposes only a rolling ~3-hour window per channel; the guide fills in as the poller accumulates samples.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="PollIntervalMinutes">Feed poll interval (minutes)</label>
+                        <input id="PollIntervalMinutes" name="PollIntervalMinutes" type="number" is="emby-input" min="1" max="60" />
+                        <div class="fieldDescription">How often the plugin samples the live feed to refresh channels and accumulate EPG history.</div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save</span>
+                        </button>
+                    </div>
+                </form>
+
+                <div style="margin-top:1em;">
+                    <button is="emby-button" id="RegisterBtn" class="raised block">
+                        <span>Register 7plus tuner &amp; guide in Live TV settings</span>
+                    </button>
+                    <button is="emby-button" id="UnregisterBtn" class="raised block">
+                        <span>Remove 7plus entries from Live TV settings</span>
+                    </button>
+                </div>
+
+                <div class="fieldDescription" style="margin-top:1em;">
+                    After registering, run <b>Scheduled Tasks &rarr; Refresh Guide</b>. The plugin needs an
+                    <b>Australian egress IP</b> for streams (the guide and channel list work anywhere).
+                    The EPG builds up over time &mdash; let the plugin run for a few hours for a fuller guide.
+                </div>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            var SevenPlusConfig = {
+                pluginUniqueId: '57932b81-ca27-4477-9205-9a4967ec9558'
+            };
+
+            function setStatus(msg) {
+                document.querySelector('#sevenStatus').innerHTML = msg;
+            }
+
+            document.querySelector('#SevenPlusConfigPage')
+                .addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(SevenPlusConfig.pluginUniqueId).then(function (config) {
+                        document.querySelector('#MainChannelsOnly').checked = config.MainChannelsOnly;
+                        document.querySelector('#ProgrammeArtwork').checked = config.ProgrammeArtwork;
+                        document.querySelector('#DeviceId').value = config.DeviceId;
+                        document.querySelector('#Postcode').value = config.Postcode;
+                        document.querySelector('#MarketId').value = config.MarketId;
+                        document.querySelector('#GuideLookbackHours').value = config.GuideLookbackHours;
+                        document.querySelector('#GuideLookaheadHours').value = config.GuideLookaheadHours;
+                        document.querySelector('#PollIntervalMinutes').value = config.PollIntervalMinutes;
+                        Dashboard.hideLoadingMsg();
+
+                        ApiClient.ajax({ url: '/SevenPlus/channels', type: 'GET', dataType: 'json' })
+                            .then(function (info) {
+                                // Jellyfin serialises plugin controller JSON in PascalCase.
+                                var market = info.market || info.Market;
+                                var marketName = market
+                                    ? ((market.Suburb || market.suburb || '?') + ' ' + (market.Postcode || market.postcode || '?') + ' (' + (market.State || market.state || '?') + ')')
+                                    : 'unknown';
+                                var count = info.channels || info.Channels;
+                                var epgRows = info.epgRows || info.EpgRows;
+                                var entry = info.entry || info.Entry;
+                                setStatus('7plus API reachable &mdash; market: <b>' + marketName + '</b>, channels: <b>' + count + '</b>, EPG rows: <b>' + epgRows + '</b><br>playlist: ' + entry.playlist + '<br>epg: ' + entry.epg);
+                            })
+                            .catch(function () {
+                                setStatus('7plus API not reachable from this server right now (or blocked). Check egress region.');
+                            });
+                    });
+                });
+
+            document.querySelector('#SevenPlusConfigForm')
+                .addEventListener('submit', function (e) {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(SevenPlusConfig.pluginUniqueId).then(function (config) {
+                        config.MainChannelsOnly = document.querySelector('#MainChannelsOnly').checked;
+                        config.ProgrammeArtwork = document.querySelector('#ProgrammeArtwork').checked;
+                        config.DeviceId = document.querySelector('#DeviceId').value;
+                        config.Postcode = document.querySelector('#Postcode').value;
+                        config.MarketId = parseInt(document.querySelector('#MarketId').value, 10) || 26;
+                        config.GuideLookbackHours = parseInt(document.querySelector('#GuideLookbackHours').value, 10) || 24;
+                        config.GuideLookaheadHours = parseInt(document.querySelector('#GuideLookaheadHours').value, 10) || 12;
+                        config.PollIntervalMinutes = parseInt(document.querySelector('#PollIntervalMinutes').value, 10) || 5;
+                        ApiClient.updatePluginConfiguration(SevenPlusConfig.pluginUniqueId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+
+                    e.preventDefault();
+                    return false;
+                });
+
+            document.querySelector('#RegisterBtn')
+                .addEventListener('click', function () {
+                    setStatus('Registering...');
+                    ApiClient.ajax({ url: '/SevenPlus/setup', type: 'POST', dataType: 'json' })
+                        .then(function (r) {
+                            var tunerId = r.TunerHostId || r.tunerHostId;
+                            var epgId = r.ListingsProviderId || r.listingsProviderId;
+                            setStatus('Registered. Tuner: <b>' + tunerId + '</b>, EPG: <b>' + epgId +
+                                '</b><br>Guide refresh runs automatically; you can also run <b>Scheduled Tasks &rarr; Refresh Guide</b>.');
+                        })
+                        .catch(function (err) {
+                            setStatus('Registration failed: ' + (err.message || err));
+                        });
+                });
+
+            document.querySelector('#UnregisterBtn')
+                .addEventListener('click', function () {
+                    setStatus('Removing...');
+                    ApiClient.ajax({ url: '/SevenPlus/unregister', type: 'POST', dataType: 'json' })
+                        .then(function () {
+                            setStatus('7plus Live TV entries removed.');
+                        })
+                        .catch(function (err) {
+                            setStatus('Removal failed: ' + (err.message || err));
+                        });
+                });
+        </script>
+    </div>
+</body>
+</html>
